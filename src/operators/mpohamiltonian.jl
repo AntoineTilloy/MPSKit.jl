@@ -650,7 +650,10 @@ function isidentitylevel(H::InfiniteMPOHamiltonian{<:JordanMPOTensor}, i::Int)
     if i == 1 || i == size(H[1], 1)
         return true
     else
-        return all(H.A) do A
+        # Access underlying JordanMPOTensor.A directly to avoid expensive H.A property
+        # which rebuilds the full block slice on every call
+        return all(parent(H)) do W
+            A = W.A
             return haskey(A, CartesianIndex(i - 1, 1, 1, i - 1)) &&
                 A[i - 1, 1, 1, i - 1] isa BraidingTensor
         end
