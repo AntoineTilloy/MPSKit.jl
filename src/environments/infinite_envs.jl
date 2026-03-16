@@ -224,12 +224,13 @@ function left_cyclethrough!(
         index::Int, GL, below::InfiniteMPS, H::InfiniteMPOHamiltonian,
         above::InfiniteMPS = below
     )
-    # TODO: efficient transfer matrix slicing for large unitcells
     leftinds = 1:index
     for site in eachindex(GL)
-        GL[site + 1][index] = GL[site][leftinds] * TransferMatrix(
-            above.AL[site], H[site][leftinds, 1, 1, index], below.AL[site]
-        )
+        # Fuse block sub-slices into dense TensorMaps for a single BLAS contraction
+        GL_dense = convert(TensorMap, GL[site][leftinds])
+        H_dense = convert(TensorMap, H[site][leftinds, 1, 1, index])
+        GL[site + 1][index] = transfer_left(GL_dense, H_dense,
+            above.AL[site], below.AL[site])
     end
     return GL
 end
@@ -294,12 +295,13 @@ function right_cyclethrough!(
         index::Int, GR, below::InfiniteMPS, operator::InfiniteMPOHamiltonian,
         above::InfiniteMPS = below
     )
-    # TODO: efficient transfer matrix slicing for large unitcells
     for site in reverse(eachindex(GR))
         rightinds = index:length(GR[site])
-        GR[site - 1][index] = TransferMatrix(
-            above.AR[site], operator[site][index, 1, 1, rightinds], below.AR[site]
-        ) * GR[site][rightinds]
+        # Fuse block sub-slices into dense TensorMaps for a single BLAS contraction
+        GR_dense = convert(TensorMap, GR[site][rightinds])
+        H_dense = convert(TensorMap, operator[site][index, 1, 1, rightinds])
+        GR[site - 1][index] = transfer_right(GR_dense, H_dense,
+            above.AR[site], below.AR[site])
     end
     return GR
 end
